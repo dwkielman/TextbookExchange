@@ -1,2 +1,2 @@
-# TextbookExcahnge
+# TextbookExchange
 Textbook exchange site

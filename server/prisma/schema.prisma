@@ -1,0 +1,263 @@
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum MembershipRole {
+  MEMBER
+  ADMIN
+}
+
+enum ListingType {
+  SALE
+  TRADE
+  BOTH
+}
+
+enum ListingVisibility {
+  INSTITUTIONS
+  EVERYONE
+}
+
+enum BookFormat {
+  HARDCOVER
+  PAPERBACK
+  EBOOK
+  LOOSE_LEAF
+  AUDIOBOOK
+  OTHER
+}
+
+enum BookCondition {
+  NEW
+  LIKE_NEW
+  GOOD
+  FAIR
+  POOR
+}
+
+enum ListingStatus {
+  AVAILABLE
+  RESERVED
+  SOLD
+  TRADED
+  WITHDRAWN
+}
+
+enum OfferStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+  WITHDRAWN
+  CANCELLED
+  COMPLETED
+  EXPIRED
+}
+
+enum OfferItemRole {
+  REQUESTED
+  OFFERED
+}
+
+model Institution {
+  id          String                   @id @default(cuid())
+  name        String
+  slug        String                   @unique
+  website     String?
+  createdAt   DateTime                 @default(now())
+  memberships InstitutionMembership[]
+  courses     CourseInstitution[]
+  listings    Listing[]
+}
+
+model User {
+  id                 String                   @id @default(cuid())
+  email              String                   @unique
+  passwordHash       String
+  firstName          String
+  lastName           String
+  avatarUrl          String?
+  emailVerifiedAt    DateTime?
+  createdAt          DateTime                 @default(now())
+  updatedAt          DateTime                 @updatedAt
+  memberships        InstitutionMembership[]
+  listings           Listing[]
+  proposedOffers     Offer[]                  @relation("OfferProposer")
+  receivedOffers     Offer[]                  @relation("OfferRecipient")
+  messages           Message[]
+  verificationTokens EmailVerificationToken[]
+}
+
+model InstitutionMembership {
+  id            String         @id @default(cuid())
+  userId        String
+  institutionId String
+  role          MembershipRole @default(MEMBER)
+  createdAt     DateTime       @default(now())
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  institution   Institution    @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, institutionId])
+  @@index([institutionId])
+}
+
+model EmailVerificationToken {
+  id        String    @id @default(cuid())
+  userId    String
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Course {
+  id           String             @id @default(cuid())
+  code         String
+  title        String
+  createdAt    DateTime           @default(now())
+  institutions CourseInstitution[]
+  textbooks    TextbookCourse[]
+}
+
+model CourseInstitution {
+  courseId      String
+  institutionId String
+  course        Course      @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  institution   Institution @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+
+  @@id([courseId, institutionId])
+  @@index([institutionId])
+}
+
+model Textbook {
+  id              String           @id @default(cuid())
+  isbn            String?          @unique
+  title           String
+  edition         String?
+  publisher       String?
+  publicationYear Int?
+  format          BookFormat       @default(OTHER)
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+  authors         TextbookAuthor[]
+  courses         TextbookCourse[]
+  listings        Listing[]
+}
+
+model Author {
+  id        String           @id @default(cuid())
+  name      String
+  textbooks TextbookAuthor[]
+}
+
+model TextbookAuthor {
+  textbookId String
+  authorId   String
+  sortOrder  Int      @default(0)
+  textbook   Textbook @relation(fields: [textbookId], references: [id], onDelete: Cascade)
+  author     Author   @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  @@id([textbookId, authorId])
+  @@index([authorId])
+}
+
+model TextbookCourse {
+  textbookId String
+  courseId   String
+  textbook   Textbook @relation(fields: [textbookId], references: [id], onDelete: Cascade)
+  course     Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  @@id([textbookId, courseId])
+  @@index([courseId])
+}
+
+model Listing {
+  id            String            @id @default(cuid())
+  sellerId      String
+  institutionId String
+  textbookId    String
+  type          ListingType
+  visibility    ListingVisibility @default(INSTITUTIONS)
+  condition     BookCondition
+  price         Decimal?          @db.Decimal(10, 2)
+  description   String?
+  status        ListingStatus     @default(AVAILABLE)
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+  seller        User              @relation(fields: [sellerId], references: [id])
+  institution   Institution      @relation(fields: [institutionId], references: [id])
+  textbook      Textbook          @relation(fields: [textbookId], references: [id])
+  photos        ListingPhoto[]
+  offerItems    OfferItem[]
+
+  @@index([institutionId, status])
+  @@index([textbookId])
+  @@index([sellerId])
+}
+
+model ListingPhoto {
+  id        String   @id @default(cuid())
+  listingId String
+  imageUrl  String
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  listing   Listing  @relation(fields: [listingId], references: [id], onDelete: Cascade)
+
+  @@index([listingId])
+}
+
+model Offer {
+  id                  String      @id @default(cuid())
+  proposerId          String
+  recipientId         String
+  status              OfferStatus @default(PENDING)
+  proposerPaysAmount  Decimal?    @db.Decimal(10, 2)
+  recipientPaysAmount Decimal?    @db.Decimal(10, 2)
+  message             String?
+  expiresAt           DateTime
+  acceptedAt          DateTime?
+  completedAt         DateTime?
+  cancelledAt         DateTime?
+  createdAt           DateTime    @default(now())
+  updatedAt           DateTime    @updatedAt
+  proposer            User        @relation("OfferProposer", fields: [proposerId], references: [id])
+  recipient           User        @relation("OfferRecipient", fields: [recipientId], references: [id])
+  items               OfferItem[]
+  messages            Message[]
+
+  @@index([proposerId, status])
+  @@index([recipientId, status])
+  @@index([status, expiresAt])
+}
+
+model OfferItem {
+  id        String        @id @default(cuid())
+  offerId   String
+  listingId String
+  role      OfferItemRole
+  offer     Offer         @relation(fields: [offerId], references: [id], onDelete: Cascade)
+  listing   Listing       @relation(fields: [listingId], references: [id])
+
+  @@unique([offerId, listingId])
+  @@index([listingId])
+}
+
+model Message {
+  id        String   @id @default(cuid())
+  offerId   String
+  senderId  String
+  content   String
+  createdAt DateTime @default(now())
+  offer     Offer    @relation(fields: [offerId], references: [id], onDelete: Cascade)
+  sender    User     @relation(fields: [senderId], references: [id])
+
+  @@index([offerId, createdAt])
+}

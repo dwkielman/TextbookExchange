@@ -1,3 +1,6 @@
+-- CreateSchema
+CREATE SCHEMA IF NOT EXISTS "public";
+
 -- CreateEnum
 CREATE TYPE "MembershipRole" AS ENUM ('MEMBER', 'ADMIN');
 
@@ -167,7 +170,7 @@ CREATE TABLE "Offer" (
     "proposerPaysAmount" DECIMAL(10,2),
     "recipientPaysAmount" DECIMAL(10,2),
     "message" TEXT,
-    "expiresAt" TIMESTAMP(3),
+    "expiresAt" TIMESTAMP(3) NOT NULL,
     "acceptedAt" TIMESTAMP(3),
     "completedAt" TIMESTAMP(3),
     "cancelledAt" TIMESTAMP(3),
@@ -245,6 +248,9 @@ CREATE INDEX "Offer_proposerId_status_idx" ON "Offer"("proposerId", "status");
 
 -- CreateIndex
 CREATE INDEX "Offer_recipientId_status_idx" ON "Offer"("recipientId", "status");
+
+-- CreateIndex
+CREATE INDEX "Offer_status_expiresAt_idx" ON "Offer"("status", "expiresAt");
 
 -- CreateIndex
 CREATE INDEX "OfferItem_listingId_idx" ON "OfferItem"("listingId");
